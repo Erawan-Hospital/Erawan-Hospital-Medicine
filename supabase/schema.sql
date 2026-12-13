@@ -10,6 +10,7 @@ create table if not exists medicines (
   lot text,
   expiry date,
   qty numeric not null default 0,
+  unit_cost numeric,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

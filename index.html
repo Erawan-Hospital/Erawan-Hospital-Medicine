@@ -663,12 +663,17 @@
           <div style="font-size:12.5px; color:var(--text-dim); white-space:nowrap; padding-left:4px;">พบ {{ stockFilteredCount }} รายการยา</div>
         </div>
 
+        <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px 20px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:13.5px;">
+          <span style="color:var(--text-dim);">มูลค่าต้นทุนรวม (ตามรายการที่แสดง)</span>
+          <span style="font-weight:800; font-size:18px; font-variant-numeric:tabular-nums;">{{ stockTotalValueLabel }} บาท</span>
+        </div>
+
         <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
           <div class="pager-scroll">
           <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
             <thead>
               <tr class="print-only print-rephead">
-                <td colspan="6">
+                <td colspan="8">
                   <div class="print-rephead-inner">
                     <div>
                       <div class="print-rephead-t1">{{ hospitalName }}</div>
@@ -686,6 +691,8 @@
                 <th style="padding:12px 10px; font-weight:600;">รหัสยา</th>
                 <th onClick="{{ stockSortByName }}" style="padding:12px 10px; font-weight:600; cursor:pointer; user-select:none;">ชื่อยา {{ stockSortArrows.name }}</th>
                 <th onClick="{{ stockSortByQty }}" style="padding:12px 10px; font-weight:600; cursor:pointer; user-select:none;">คงเหลือรวม {{ stockSortArrows.qty }}</th>
+                <th style="padding:12px 10px; font-weight:600; text-align:right;">ราคาต่อหน่วย (บาท)</th>
+                <th onClick="{{ stockSortByValue }}" style="padding:12px 10px; font-weight:600; cursor:pointer; user-select:none; text-align:right;">ต้นทุนรวม (บาท) {{ stockSortArrows.value }}</th>
                 <th style="padding:12px 10px; font-weight:600;">สัดส่วน</th>
                 <th style="padding:12px 20px; font-weight:600;">คลังที่มีสต็อก</th>
               </tr>
@@ -697,6 +704,8 @@
                   <td style="padding:12px 10px; font-variant-numeric:tabular-nums; color:var(--text-dim);">{{ row.codesLabel }}</td>
                   <td style="padding:12px 10px; font-weight:600;">{{ row.name }}</td>
                   <td style="padding:12px 10px; font-variant-numeric:tabular-nums;">{{ row.qty }} {{ row.unit }}</td>
+                  <td style="padding:12px 10px; text-align:right; font-variant-numeric:tabular-nums;">{{ row.unitCostLabel }}</td>
+                  <td style="padding:12px 10px; text-align:right; font-variant-numeric:tabular-nums; font-weight:700;">{{ row.valueLabel }}</td>
                   <td style="padding:12px 10px;">
                     <div style="display:flex; align-items:center; gap:8px;">
                       <div style="width:70px; height:6px; border-radius:3px; background:var(--card-2); overflow:hidden; flex-shrink:0;">
@@ -709,7 +718,7 @@
                 </tr>
               </sc-for>
               <sc-if value="{{ stockNoResults }}" hint-placeholder-val="{{ false }}">
-                <tr><td colspan="6" style="padding:40px; text-align:center; color:var(--text-dim);">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>
+                <tr><td colspan="8" style="padding:40px; text-align:center; color:var(--text-dim);">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>
               </sc-if>
             </tbody>
           </table>
@@ -1650,6 +1659,7 @@ class Component extends DCLogic {
         unit: r.unit || '',
         warehouse: r.warehouse || '-',
         company: r.company || '-',
+        unitCost: (r.unit_cost === null || r.unit_cost === undefined || r.unit_cost === '') ? null : Number(r.unit_cost),
         lot: r.lot || '-',
         expiry, daysLeft,
         expiryLabel: expiry ? fmtThaiDate(expiry) : 'ไม่ระบุ',
@@ -2220,13 +2230,25 @@ class Component extends DCLogic {
     // Full stock breakdown per drug name (for the "stock" page)
     const stockAggAll = {};
     this.allDrugs.forEach(r => {
-      if (!stockAggAll[r.name]) stockAggAll[r.name] = { name: r.name, unit: r.unit, qty: 0, warehouses: new Set(), codes: new Set() };
+      if (!stockAggAll[r.name]) stockAggAll[r.name] = { name: r.name, unit: r.unit, qty: 0, costQty: 0, costValue: 0, lastCost: null, warehouses: new Set(), codes: new Set() };
       stockAggAll[r.name].qty += r.qty;
+      if (r.unitCost !== null && r.unitCost !== undefined) {
+        stockAggAll[r.name].lastCost = r.unitCost;
+        stockAggAll[r.name].costQty += r.qty;
+        stockAggAll[r.name].costValue += r.qty * r.unitCost;
+      }
       stockAggAll[r.name].warehouses.add(r.warehouse);
       stockAggAll[r.name].codes.add(r.code);
     });
     const grandTotalQty = Object.values(stockAggAll).reduce((a, r) => a + r.qty, 0) || 1;
+    // weighted average over the lots that have a cost; lots received later
+    // without one are valued at that same average
+    const money = v => v === null ? '-' : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const unitCostOf = r => r.costQty > 0 ? r.costValue / r.costQty : r.lastCost;
     let stockRows = Object.values(stockAggAll).map(r => ({
+      value: unitCostOf(r) === null ? null : unitCostOf(r) * r.qty,
+      unitCostLabel: money(unitCostOf(r)),
+      valueLabel: money(unitCostOf(r) === null ? null : unitCostOf(r) * r.qty),
       name: r.name,
       unit: r.unit,
       qty: r.qty,
@@ -2241,18 +2263,20 @@ class Component extends DCLogic {
     const stockDir = this.state.stockSortDir === 'asc' ? 1 : -1;
     stockRows = [...stockRows].sort((a, b) => {
       let av, bv;
-      if (this.state.stockSortKey === 'name') { av = a.name; bv = b.name; } else { av = a.qty; bv = b.qty; }
+      if (this.state.stockSortKey === 'name') return compareNames(a.name, b.name) * stockDir;
+      if (this.state.stockSortKey === 'value') { av = a.value || 0; bv = b.value || 0; } else { av = a.qty; bv = b.qty; }
       if (av < bv) return -1 * stockDir;
       if (av > bv) return 1 * stockDir;
       return 0;
     });
     const maxQty = Math.max(1, ...stockRows.map(r => r.qty));
     stockRows = stockRows.map((r, i) => ({ ...r, idx: i + 1, barPct: Math.round((r.qty / maxQty) * 100), onOpenDetail: () => this.openDrugDetail(r.name) }));
+    const stockTotalValueLabel = money(stockRows.reduce((a, r) => a + (r.value || 0), 0));
     const stockTotalPages = Math.max(1, Math.ceil(stockRows.length / pageSize));
     const stockCurrentPage = Math.min(this.state.stockPage, stockTotalPages);
     const stockPagedRows = sliceForPage(stockRows, stockCurrentPage);
     const stockArrow = (key) => this.state.stockSortKey === key ? (this.state.stockSortDir === 'asc' ? '▲' : '▼') : '';
-    const stockSortArrows = { name: stockArrow('name'), qty: stockArrow('qty') };
+    const stockSortArrows = { name: stockArrow('name'), qty: stockArrow('qty'), value: stockArrow('value') };
 
     // Drug detail page data
     const selName = this.state.selectedDrugName;
@@ -2487,6 +2511,8 @@ class Component extends DCLogic {
       stockWarehouseFilter: this.state.stockWarehouseFilter,
       onStockWarehouseChange: (e) => this.setState({ stockWarehouseFilter: e.target.value, stockPage: 1 }),
       stockSortArrows,
+      stockTotalValueLabel,
+      stockSortByValue: () => this.setState(s => ({ stockSortKey: 'value', stockSortDir: s.stockSortKey === 'value' ? (s.stockSortDir === 'asc' ? 'desc' : 'asc') : 'desc', stockPage: 1 })),
       stockSortByName: () => this.setState(s => ({ stockSortKey: 'name', stockSortDir: s.stockSortKey === 'name' ? (s.stockSortDir === 'asc' ? 'desc' : 'asc') : 'asc', stockPage: 1 })),
       stockSortByQty: () => this.setState(s => ({ stockSortKey: 'qty', stockSortDir: s.stockSortKey === 'qty' ? (s.stockSortDir === 'asc' ? 'desc' : 'asc') : 'asc', stockPage: 1 })),
       stockFilteredCount: stockRows.length,
