@@ -381,7 +381,7 @@
       <div style="display:flex; flex-direction:column; gap:16px;">
 
         <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <input type="text" placeholder="ค้นหาชื่อยา รหัสยา หรือ เลขล็อต..." value="{{ search }}" onChange="{{ onSearchChange }}"
+          <input type="text" placeholder="พิมพ์ตัวอักษรขึ้นต้นชื่อยา (หรือรหัสยา / เลขล็อต)..." value="{{ search }}" onChange="{{ onSearchChange }}"
             style="flex:1; min-width:220px; background:var(--card); border:1px solid var(--border); color:var(--text); padding:11px 14px; border-radius:10px; font-size:13.5px; font-family:inherit;" />
 
           <select value="{{ warehouseFilter }}" onChange="{{ onWarehouseChange }}" style="background:var(--card); border:1px solid var(--border); color:var(--text); padding:11px 12px; border-radius:10px; font-size:13.5px; font-family:inherit; cursor:pointer;">
@@ -651,7 +651,7 @@
         <div onClick="{{ goDashboard }}" style="font-size:13px; color:var(--accent); font-weight:700; cursor:pointer; width:fit-content;">← กลับ Dashboard</div>
 
         <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <input type="text" placeholder="ค้นหาชื่อยา..." value="{{ stockSearch }}" onChange="{{ onStockSearchChange }}"
+          <input type="text" placeholder="พิมพ์ตัวอักษรขึ้นต้นชื่อยา..." value="{{ stockSearch }}" onChange="{{ onStockSearchChange }}"
             style="flex:1; min-width:220px; background:var(--card); border:1px solid var(--border); color:var(--text); padding:11px 14px; border-radius:10px; font-size:13.5px; font-family:inherit;" />
 
           <select value="{{ stockWarehouseFilter }}" onChange="{{ onStockWarehouseChange }}" style="background:var(--card); border:1px solid var(--border); color:var(--text); padding:11px 12px; border-radius:10px; font-size:13.5px; font-family:inherit; cursor:pointer;">
@@ -1409,6 +1409,17 @@ function compareNames(a, b) {
   return (nameGroup(a).rank - nameGroup(b).rank) || a.localeCompare(b, 'th', { sensitivity: 'base' });
 }
 
+// Search boxes match the START of the drug name (Thai leading vowels may be
+// skipped: จ finds เจล). Codes / lot numbers are only searched once the query
+// is 3+ characters, so a single letter never pulls in unrelated drugs by lot.
+function nameStartsWith(name, q) {
+  const n = String(name || '').trim().toLowerCase();
+  return n.startsWith(q) || n.replace(/^[เแโใไ]/, '').startsWith(q);
+}
+function looksLikeCode(q) {
+  return q.length >= 3 && /[0-9]/.test(q);
+}
+
 class Component extends DCLogic {
   state = {
     page: 'dashboard',
@@ -1877,7 +1888,7 @@ class Component extends DCLogic {
   getFiltered() {
     let rows = this.allDrugs;
     const s = this.state.search.trim().toLowerCase();
-    if (s) rows = rows.filter(r => r.name.toLowerCase().includes(s) || r.lot.toLowerCase().includes(s) || r.code.toLowerCase().includes(s));
+    if (s) rows = rows.filter(r => nameStartsWith(r.name, s) || (looksLikeCode(s) && (r.lot.toLowerCase().startsWith(s) || r.code.toLowerCase().startsWith(s))));
     if (this.state.warehouseFilter !== 'all') rows = rows.filter(r => r.warehouse === this.state.warehouseFilter);
     if (this.state.statusFilter !== 'all') rows = rows.filter(r => this.getStatus(r.daysLeft).key === this.state.statusFilter);
     if (this.state.daysMaxFilter !== null) rows = rows.filter(r => r.daysLeft !== null && r.daysLeft !== undefined && r.daysLeft <= this.state.daysMaxFilter);
@@ -1907,7 +1918,7 @@ class Component extends DCLogic {
   getFilteredLog(logs, searchKey, sortKey, sortDir) {
     let rows = logs;
     const s = searchKey.trim().toLowerCase();
-    if (s) rows = rows.filter(r => r.name.toLowerCase().includes(s) || r.person.toLowerCase().includes(s) || r.place.toLowerCase().includes(s) || r.lot.toLowerCase().includes(s));
+    if (s) rows = rows.filter(r => nameStartsWith(r.name, s) || (s.length >= 3 && (r.person.toLowerCase().includes(s) || r.place.toLowerCase().includes(s) || r.lot.toLowerCase().includes(s))));
     const dir = sortDir === 'asc' ? 1 : -1;
     rows = [...rows].sort((a, b) => {
       let av, bv;
@@ -2225,7 +2236,7 @@ class Component extends DCLogic {
       warehouseSet: r.warehouses
     }));
     const stockSearchLower = this.state.stockSearch.trim().toLowerCase();
-    if (stockSearchLower) stockRows = stockRows.filter(r => r.name.toLowerCase().includes(stockSearchLower));
+    if (stockSearchLower) stockRows = stockRows.filter(r => nameStartsWith(r.name, stockSearchLower));
     if (this.state.stockWarehouseFilter !== 'all') stockRows = stockRows.filter(r => r.warehouseSet.has(this.state.stockWarehouseFilter));
     const stockDir = this.state.stockSortDir === 'asc' ? 1 : -1;
     stockRows = [...stockRows].sort((a, b) => {
@@ -2414,7 +2425,7 @@ class Component extends DCLogic {
       toast: this.state.toast,
 
       search: this.state.search,
-      onSearchChange: (e) => this.setState({ search: e.target.value, currentPage: 1, daysMaxFilter: null, daysMaxFilterLabel: '' }),
+      onSearchChange: (e) => this.setState({ search: e.target.value, currentPage: 1, daysMaxFilter: null, daysMaxFilterLabel: '', letterFilter: 'all' }),
       warehouseFilter: this.state.warehouseFilter,
       onWarehouseChange: (e) => this.setState({ warehouseFilter: e.target.value, currentPage: 1, daysMaxFilter: null, daysMaxFilterLabel: '' }),
       statusFilter: this.state.statusFilter,
