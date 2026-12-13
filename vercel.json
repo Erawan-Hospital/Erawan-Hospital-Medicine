@@ -4,14 +4,30 @@
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
       "source": "/index.html",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/line-alert",
+      "schedule": "0 0 1 */3 *"
+    },
+    {
+      "path": "/api/data",
+      "schedule": "0 1 * * *"
     }
   ]
 }
