@@ -23,7 +23,11 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .print-only { display: none; }
     .print-watermark { display: none; }
+    .pager-scroll { overflow: auto; height: clamp(320px, calc(100vh - 340px), 640px); }
+    .pager-scroll thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
     @media print {
+      .pager-scroll { height: auto !important; overflow: visible !important; }
+      .pager-scroll thead th { position: static !important; }
       @page { margin: 12mm; }
       .app-sidebar, .no-print, button { display: none !important; }
       .print-only { display: block !important; }
@@ -361,7 +365,7 @@
                   </td>
                   <td style="padding:12px 10px; font-variant-numeric:tabular-nums;">{{ row.qty }} {{ row.unit }}</td>
                   <td style="padding:12px 20px;">
-                    <span style="background:{{ row.status.bg }}; color:{{ row.status.solid }}; border:1px solid {{ row.status.solid }}; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700;">{{ row.status.label }}</span>
+                    <span style="background:{{ row.status.bg }}; color:{{ row.status.solid }}; border:1px solid {{ row.status.solid }}; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap;">{{ row.status.label }}</span>
                   </td>
                 </tr>
               </sc-for>
@@ -413,7 +417,7 @@
         </sc-if>
 
         <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
-          <div style="overflow-x:auto;">
+          <div class="pager-scroll">
           <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
             <thead>
               <tr class="print-only print-rephead">
@@ -460,7 +464,7 @@
                   </td>
                   <td onClick="{{ row.onOpenDetail }}" style="padding:12px 10px; font-variant-numeric:tabular-nums; cursor:pointer;">{{ row.qty }} {{ row.unit }}</td>
                   <td onClick="{{ row.onOpenDetail }}" style="padding:12px 20px; cursor:pointer;">
-                    <span style="background:{{ row.status.bg }}; color:{{ row.status.solid }}; border:1px solid {{ row.status.solid }}; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700;">{{ row.status.label }}</span>
+                    <span style="background:{{ row.status.bg }}; color:{{ row.status.solid }}; border:1px solid {{ row.status.solid }}; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap;">{{ row.status.label }}</span>
                   </td>
                   <sc-if value="{{ isAdminRole }}" hint-placeholder-val="{{ false }}">
                     <td class="no-print" style="padding:12px 20px; display:flex; gap:12px;">
@@ -499,7 +503,7 @@
         </div>
 
         <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
-          <div style="overflow-x:auto;">
+          <div class="pager-scroll">
           <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
             <thead>
               <tr class="print-only print-rephead">
@@ -576,7 +580,7 @@
         </div>
 
         <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
-          <div style="overflow-x:auto;">
+          <div class="pager-scroll">
           <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
             <thead>
               <tr class="print-only print-rephead">
@@ -660,7 +664,7 @@
         </div>
 
         <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden;">
-          <div style="overflow-x:auto;">
+          <div class="pager-scroll">
           <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
             <thead>
               <tr class="print-only print-rephead">
@@ -1866,6 +1870,10 @@ class Component extends DCLogic {
       .catch(err => this.setState({ dispError: err.message, dispSaving: false }));
   }
 
+  scrollTablesTop() {
+    document.querySelectorAll('.pager-scroll').forEach(el => { el.scrollTop = 0; });
+  }
+
   getFiltered() {
     let rows = this.allDrugs;
     const s = this.state.search.trim().toLowerCase();
@@ -2426,8 +2434,8 @@ class Component extends DCLogic {
       sortByQty: () => this.setSort('qty'),
       currentPage, totalPages,
       pagerBtnStyle: currentPage <= 1 ? { ...pagerBtnStyle } : pagerBtnStyle,
-      prevPage: () => this.setState(s => ({ currentPage: Math.max(1, s.currentPage - 1) })),
-      nextPage: () => this.setState(s => ({ currentPage: Math.min(totalPages, s.currentPage + 1) })),
+      prevPage: () => { this.scrollTablesTop(); this.setState(s => ({ currentPage: Math.max(1, s.currentPage - 1) })); },
+      nextPage: () => { this.scrollTablesTop(); this.setState(s => ({ currentPage: Math.min(totalPages, s.currentPage + 1) })); },
 
       recSearch: this.state.recSearch,
       onRecSearchChange: (e) => this.setState({ recSearch: e.target.value, recPage: 1 }),
@@ -2443,8 +2451,8 @@ class Component extends DCLogic {
       recNoResults: recFiltered.length === 0,
       recPagedRows,
       recCurrentPage, recTotalPages,
-      recPrevPage: () => this.setState(s => ({ recPage: Math.max(1, s.recPage - 1) })),
-      recNextPage: () => this.setState(s => ({ recPage: Math.min(recTotalPages, s.recPage + 1) })),
+      recPrevPage: () => { this.scrollTablesTop(); this.setState(s => ({ recPage: Math.max(1, s.recPage - 1) })); },
+      recNextPage: () => { this.scrollTablesTop(); this.setState(s => ({ recPage: Math.min(recTotalPages, s.recPage + 1) })); },
 
       dispSearch: this.state.dispSearch,
       onDispSearchChange: (e) => this.setState({ dispSearch: e.target.value, dispPage: 1 }),
@@ -2460,8 +2468,8 @@ class Component extends DCLogic {
       dispNoResults: dispFiltered.length === 0,
       dispPagedRows,
       dispCurrentPage, dispTotalPages,
-      dispPrevPage: () => this.setState(s => ({ dispPage: Math.max(1, s.dispPage - 1) })),
-      dispNextPage: () => this.setState(s => ({ dispPage: Math.min(dispTotalPages, s.dispPage + 1) })),
+      dispPrevPage: () => { this.scrollTablesTop(); this.setState(s => ({ dispPage: Math.max(1, s.dispPage - 1) })); },
+      dispNextPage: () => { this.scrollTablesTop(); this.setState(s => ({ dispPage: Math.min(dispTotalPages, s.dispPage + 1) })); },
 
       stockSearch: this.state.stockSearch,
       onStockSearchChange: (e) => this.setState({ stockSearch: e.target.value, stockPage: 1 }),
@@ -2474,8 +2482,8 @@ class Component extends DCLogic {
       stockNoResults: stockRows.length === 0,
       stockPagedRows,
       stockCurrentPage, stockTotalPages,
-      stockPrevPage: () => this.setState(s => ({ stockPage: Math.max(1, s.stockPage - 1) })),
-      stockNextPage: () => this.setState(s => ({ stockPage: Math.min(stockTotalPages, s.stockPage + 1) })),
+      stockPrevPage: () => { this.scrollTablesTop(); this.setState(s => ({ stockPage: Math.max(1, s.stockPage - 1) })); },
+      stockNextPage: () => { this.scrollTablesTop(); this.setState(s => ({ stockPage: Math.min(stockTotalPages, s.stockPage + 1) })); },
 
       detailDrug, detailReceiving, detailDispensing,
       detailReceivingEmpty: detailReceiving.length === 0,
