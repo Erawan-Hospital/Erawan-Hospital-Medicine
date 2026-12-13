@@ -660,6 +660,12 @@
             </sc-for>
           </select>
 
+          <select value="{{ stockPriceFilter }}" onChange="{{ onStockPriceFilterChange }}" style="background:var(--card); border:1px solid var(--border); color:var(--text); padding:11px 12px; border-radius:10px; font-size:13.5px; font-family:inherit; cursor:pointer;">
+            <sc-for list="{{ stockPriceOptions }}" as="opt" hint-placeholder-count="3">
+              <option value="{{ opt.value }}">{{ opt.label }}</option>
+            </sc-for>
+          </select>
+
           <div style="font-size:12.5px; color:var(--text-dim); white-space:nowrap; padding-left:4px;">พบ {{ stockFilteredCount }} รายการยา</div>
         </div>
 
@@ -704,7 +710,7 @@
                   <td style="padding:12px 10px; font-variant-numeric:tabular-nums; color:var(--text-dim);">{{ row.codesLabel }}</td>
                   <td style="padding:12px 10px; font-weight:600;">{{ row.name }}</td>
                   <td style="padding:12px 10px; font-variant-numeric:tabular-nums;">{{ row.qty }} {{ row.unit }}</td>
-                  <td style="padding:12px 10px; text-align:right; font-variant-numeric:tabular-nums;">{{ row.unitCostLabel }}</td>
+                  <td style="padding:12px 10px; text-align:right; font-variant-numeric:tabular-nums;"><div>{{ row.unitCostLabel }}</div><div style="{{ row.changeStyle }}">{{ row.changeLabel }}</div></td>
                   <td style="padding:12px 10px; text-align:right; font-variant-numeric:tabular-nums; font-weight:700;">{{ row.valueLabel }}</td>
                   <td style="padding:12px 10px;">
                     <div style="display:flex; align-items:center; gap:8px;">
@@ -1481,7 +1487,7 @@ class Component extends DCLogic {
     recSearch: '', recSortKey: 'date', recSortDir: 'desc', recPage: 1,
     dispSearch: '', dispSortKey: 'date', dispSortDir: 'desc', dispPage: 1,
 
-    stockSearch: '', stockWarehouseFilter: 'all', stockSortKey: 'qty', stockSortDir: 'desc', stockPage: 1
+    stockSearch: '', stockWarehouseFilter: 'all', stockSortKey: 'qty', stockSortDir: 'desc', stockPage: 1, stockPriceFilter: 'all'
   };
 
   constructor(props) {
@@ -1659,6 +1665,7 @@ class Component extends DCLogic {
         unit: r.unit || '',
         warehouse: r.warehouse || '-',
         company: r.company || '-',
+        prevUnitCost: (r.prev_unit_cost === null || r.prev_unit_cost === undefined || r.prev_unit_cost === '') ? null : Number(r.prev_unit_cost),
         unitCost: (r.unit_cost === null || r.unit_cost === undefined || r.unit_cost === '') ? null : Number(r.unit_cost),
         lot: r.lot || '-',
         expiry, daysLeft,
@@ -2230,8 +2237,9 @@ class Component extends DCLogic {
     // Full stock breakdown per drug name (for the "stock" page)
     const stockAggAll = {};
     this.allDrugs.forEach(r => {
-      if (!stockAggAll[r.name]) stockAggAll[r.name] = { name: r.name, unit: r.unit, qty: 0, costQty: 0, costValue: 0, lastCost: null, warehouses: new Set(), codes: new Set() };
+      if (!stockAggAll[r.name]) stockAggAll[r.name] = { name: r.name, unit: r.unit, qty: 0, costQty: 0, costValue: 0, lastCost: null, prevCost: null, warehouses: new Set(), codes: new Set() };
       stockAggAll[r.name].qty += r.qty;
+      if (r.prevUnitCost !== null && r.prevUnitCost !== undefined) stockAggAll[r.name].prevCost = r.prevUnitCost;
       if (r.unitCost !== null && r.unitCost !== undefined) {
         stockAggAll[r.name].lastCost = r.unitCost;
         stockAggAll[r.name].costQty += r.qty;
@@ -2245,7 +2253,20 @@ class Component extends DCLogic {
     // without one are valued at that same average
     const money = v => v === null ? '-' : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const unitCostOf = r => r.costQty > 0 ? r.costValue / r.costQty : r.lastCost;
+    // price movement against the previous cost, compared at 2 decimals
+    const priceChange = r => {
+      const now = unitCostOf(r);
+      if (now === null || r.prevCost === null) return { delta: 0, changeLabel: '', changeStyle: {} };
+      const delta = (Math.round(now * 100) - Math.round(r.prevCost * 100)) / 100;
+      if (!delta) return { delta: 0, changeLabel: '', changeStyle: {} };
+      return {
+        delta,
+        changeLabel: (delta > 0 ? '▲ +' : '▼ -') + money(Math.abs(delta)) + ' (เดิม ' + money(r.prevCost) + ')',
+        changeStyle: { fontSize: '11.5px', fontWeight: 700, whiteSpace: 'nowrap', color: delta > 0 ? '#ef4444' : '#16a34a' }
+      };
+    };
     let stockRows = Object.values(stockAggAll).map(r => ({
+      ...priceChange(r),
       value: unitCostOf(r) === null ? null : unitCostOf(r) * r.qty,
       unitCostLabel: money(unitCostOf(r)),
       valueLabel: money(unitCostOf(r) === null ? null : unitCostOf(r) * r.qty),
@@ -2260,6 +2281,15 @@ class Component extends DCLogic {
     const stockSearchLower = this.state.stockSearch.trim().toLowerCase();
     if (stockSearchLower) stockRows = stockRows.filter(r => nameStartsWith(r.name, stockSearchLower));
     if (this.state.stockWarehouseFilter !== 'all') stockRows = stockRows.filter(r => r.warehouseSet.has(this.state.stockWarehouseFilter));
+    const stockPriceUp = stockRows.filter(r => r.delta > 0).length;
+    const stockPriceDown = stockRows.filter(r => r.delta < 0).length;
+    const stockPriceOptions = [
+      { value: 'all', label: 'ราคา: ทั้งหมด' },
+      { value: 'up', label: '▲ ราคาขึ้น (' + stockPriceUp + ')' },
+      { value: 'down', label: '▼ ราคาลง (' + stockPriceDown + ')' }
+    ];
+    if (this.state.stockPriceFilter === 'up') stockRows = stockRows.filter(r => r.delta > 0);
+    if (this.state.stockPriceFilter === 'down') stockRows = stockRows.filter(r => r.delta < 0);
     const stockDir = this.state.stockSortDir === 'asc' ? 1 : -1;
     stockRows = [...stockRows].sort((a, b) => {
       let av, bv;
@@ -2512,6 +2542,9 @@ class Component extends DCLogic {
       onStockWarehouseChange: (e) => this.setState({ stockWarehouseFilter: e.target.value, stockPage: 1 }),
       stockSortArrows,
       stockTotalValueLabel,
+      stockPriceOptions,
+      stockPriceFilter: this.state.stockPriceFilter,
+      onStockPriceFilterChange: (e) => this.setState({ stockPriceFilter: e.target.value, stockPage: 1 }),
       stockSortByValue: () => this.setState(s => ({ stockSortKey: 'value', stockSortDir: s.stockSortKey === 'value' ? (s.stockSortDir === 'asc' ? 'desc' : 'asc') : 'desc', stockPage: 1 })),
       stockSortByName: () => this.setState(s => ({ stockSortKey: 'name', stockSortDir: s.stockSortKey === 'name' ? (s.stockSortDir === 'asc' ? 'desc' : 'asc') : 'asc', stockPage: 1 })),
       stockSortByQty: () => this.setState(s => ({ stockSortKey: 'qty', stockSortDir: s.stockSortKey === 'qty' ? (s.stockSortDir === 'asc' ? 'desc' : 'asc') : 'asc', stockPage: 1 })),

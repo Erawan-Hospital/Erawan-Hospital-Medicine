@@ -11,6 +11,7 @@ create table if not exists medicines (
   expiry date,
   qty numeric not null default 0,
   unit_cost numeric,
+  prev_unit_cost numeric, -- kept by the trigger in add_unit_cost.sql
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
