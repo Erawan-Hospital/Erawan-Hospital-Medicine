@@ -319,7 +319,7 @@
 
         <div style="display:flex; gap:12px; flex-wrap:wrap;">
           <sc-if value="{{ isAdminRole }}" hint-placeholder-val="{{ false }}">
-            <button onClick="{{ testBroadcast }}" style="display:flex; align-items:center; gap:8px; background:var(--card); color:var(--text); border:1px solid var(--border); padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">🧪 ทดสอบ Broadcast</button>
+            <button onClick="{{ testBroadcast }}" style="display:flex; align-items:center; gap:8px; background:var(--card); color:var(--text); border:1px solid var(--border); padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">📣 ส่งแบบ Broadcast (ทดสอบ)</button>
           </sc-if>
           <button onClick="{{ sendLine }}" style="display:flex; align-items:center; gap:8px; background:#16a34a; color:white; border:none; padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">💬 ส่ง LINE ทันที</button>
           <button onClick="{{ openPreview }}" style="display:flex; align-items:center; gap:8px; background:var(--accent); color:white; border:none; padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">👁 ดูตัวอย่างข้อความ</button>
@@ -2458,9 +2458,12 @@ class Component extends DCLogic {
       summaryCards,
       criticalTop10,
       testBroadcast: () => {
-        if (!window.confirm('ส่งข้อความทดสอบถึงเพื่อนทุกคนของ LINE OA ตอนนี้?')) return;
-        this.adminApi('/api/line-alert', 'POST', { testBroadcast: true })
-          .then(() => this.showToast('ส่ง Broadcast ทดสอบแล้ว ตรวจใน LINE ได้เลย'))
+        if (!window.confirm('ส่งรายการยาใกล้หมดอายุ (ตามตัวอย่างข้อความ) ถึงทุกคนที่เพิ่มเพื่อน LINE OA ตอนนี้?')) return;
+        this.adminApi('/api/line-alert', 'POST', { broadcast: true })
+          .then(d => {
+            this.showToast('ส่ง Broadcast แล้ว (' + (d.expired + d.soon) + ' รายการ) ตรวจใน LINE ได้เลย');
+            this.logAudit('ส่งแจ้งเตือนยาใกล้หมดอายุแบบ Broadcast');
+          })
           .catch(err => this.showToast('ส่งไม่สำเร็จ — ' + err.message));
       },
       sendLine: () => {

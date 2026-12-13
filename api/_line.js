@@ -91,13 +91,15 @@ export async function sendAlert() {
   return report;
 }
 
-// Connection test only. Broadcast reaches everyone who added the OA, so it
-// never carries stock data.
-export async function sendTestBroadcast() {
+// Sends the same report as the preview to every friend of the OA. Meant for
+// testing before the group is set up: anyone who added the OA receives it.
+export async function broadcastAlert() {
   if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) {
     throw new Error('ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN ใน Vercel');
   }
+  const report = await buildAlert();
   await lineCall('message/broadcast', {
-    messages: [{ type: 'text', text: '🧪 ทดสอบระบบแจ้งเตือนยา โรงพยาบาลเอราวัณ\nการเชื่อมต่อ LINE ใช้งานได้แล้ว' }]
+    messages: report.messages.map(text => ({ type: 'text', text }))
   });
+  return report;
 }

@@ -1,13 +1,13 @@
 // Vercel Serverless Function: /api/line-alert
 // GET  -> called by Vercel Cron (see vercel.json); requires CRON_SECRET
-// POST -> from the web app: { adminUsername, adminPassword, dryRun, testBroadcast }
-//         testBroadcast (admin) sends a fixed test text to every friend of the OA
+// POST -> from the web app: { adminUsername, adminPassword, dryRun, broadcast }
+//         broadcast (admin) sends the report to every friend of the OA
 //         dryRun returns the message text without sending (staff or admin);
 //         actually sending requires admin
 
 import { supabaseConfigured } from './_supabase.js';
 import { requireAdmin, requireStaffOrAdmin } from './_auth.js';
-import { buildAlert, sendAlert, sendTestBroadcast } from './_line.js';
+import { buildAlert, sendAlert, broadcastAlert } from './_line.js';
 
 export default async function handler(req, res) {
   if (!supabaseConfigured()) {
@@ -28,10 +28,9 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      if ((req.body || {}).testBroadcast) {
+      if ((req.body || {}).broadcast) {
         if (!(await requireAdmin(req, res))) return;
-        await sendTestBroadcast();
-        res.status(200).json({ ok: true });
+        res.status(200).json({ ok: true, ...(await broadcastAlert()) });
         return;
       }
       const dryRun = Boolean((req.body || {}).dryRun);
