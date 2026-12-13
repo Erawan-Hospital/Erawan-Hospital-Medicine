@@ -90,3 +90,14 @@ export async function sendAlert() {
   });
   return report;
 }
+
+// Connection test only. Broadcast reaches everyone who added the OA, so it
+// never carries stock data.
+export async function sendTestBroadcast() {
+  if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) {
+    throw new Error('ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN ใน Vercel');
+  }
+  await lineCall('message/broadcast', {
+    messages: [{ type: 'text', text: '🧪 ทดสอบระบบแจ้งเตือนยา โรงพยาบาลเอราวัณ\nการเชื่อมต่อ LINE ใช้งานได้แล้ว' }]
+  });
+}

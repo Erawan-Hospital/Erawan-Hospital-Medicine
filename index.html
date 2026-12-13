@@ -318,6 +318,9 @@
         </div>
 
         <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <sc-if value="{{ isAdminRole }}" hint-placeholder-val="{{ false }}">
+            <button onClick="{{ testBroadcast }}" style="display:flex; align-items:center; gap:8px; background:var(--card); color:var(--text); border:1px solid var(--border); padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">🧪 ทดสอบ Broadcast</button>
+          </sc-if>
           <button onClick="{{ sendLine }}" style="display:flex; align-items:center; gap:8px; background:#16a34a; color:white; border:none; padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">💬 ส่ง LINE ทันที</button>
           <button onClick="{{ openPreview }}" style="display:flex; align-items:center; gap:8px; background:var(--accent); color:white; border:none; padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">👁 ดูตัวอย่างข้อความ</button>
           <button onClick="{{ refreshData }}" style="display:flex; align-items:center; gap:8px; background:var(--card); color:var(--text); border:1px solid var(--border); padding:12px 18px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">
@@ -2454,6 +2457,12 @@ class Component extends DCLogic {
       counts: { totalItems, expired: counts.expired },
       summaryCards,
       criticalTop10,
+      testBroadcast: () => {
+        if (!window.confirm('ส่งข้อความทดสอบถึงเพื่อนทุกคนของ LINE OA ตอนนี้?')) return;
+        this.adminApi('/api/line-alert', 'POST', { testBroadcast: true })
+          .then(() => this.showToast('ส่ง Broadcast ทดสอบแล้ว ตรวจใน LINE ได้เลย'))
+          .catch(err => this.showToast('ส่งไม่สำเร็จ — ' + err.message));
+      },
       sendLine: () => {
         if (!window.confirm('ส่งรายงานยาใกล้หมดอายุภายใน 6 เดือนเข้ากลุ่ม LINE ตอนนี้?')) return;
         this.adminApi('/api/line-alert', 'POST', {})
