@@ -39,7 +39,7 @@ export async function buildAlert() {
     ' · ' + Number(i.qty).toLocaleString('en-US') + ' ' + (i.unit || '');
 
   const blocks = [
-    '🏥 โรงพยาบาลเอราวัณ\n📋 แจ้งเตือนยาใกล้หมดอายุภายใน ' + ALERT_MONTHS + ' เดือน\n📅 ' + thaiDate(today) +
+    '🏥 ฝ่ายเภสัชกรรมโรงพยาบาลเอราวัณ\n📋 แจ้งเตือนยาใกล้หมดอายุภายใน ' + ALERT_MONTHS + ' เดือน\n📅 ' + thaiDate(today) +
     '\n\nหมดอายุแล้ว: ' + expired.length + ' รายการ\nใกล้หมดอายุ: ' + soon.length + ' รายการ'
   ];
   if (expired.length) blocks.push('🔴 หมดอายุแล้ว', ...expired.map(line));
