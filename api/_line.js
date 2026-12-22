@@ -22,7 +22,7 @@ export async function buildAlert() {
   limit.setUTCMonth(limit.getUTCMonth() + ALERT_MONTHS);
 
   const rows = await sb(
-    'medicines?select=code,name,unit,lot,expiry,qty&qty=gt.0&expiry=lte.' +
+    'medicines?select=code,name,lot,expiry&qty=gt.0&expiry=lte.' +
     limit.toISOString().slice(0, 10) + '&order=expiry.asc,name.asc'
   );
 
@@ -35,8 +35,7 @@ export async function buildAlert() {
 
   const line = (i) =>
     '• ' + i.name + (i.lot && i.lot !== '-' ? ' (Lot ' + i.lot + ')' : '') +
-    '\n   ' + thaiDate(i.expiry) + (i.days <= 0 ? ' หมดอายุแล้ว' : ' เหลือ ' + i.days + ' วัน') +
-    ' · ' + Number(i.qty).toLocaleString('en-US') + ' ' + (i.unit || '');
+    '\n   ' + thaiDate(i.expiry) + (i.days <= 0 ? ' หมดอายุแล้ว' : ' เหลือ ' + i.days + ' วัน');
 
   const blocks = [
     '🏥 ฝ่ายเภสัชกรรมโรงพยาบาลเอราวัณ\n📋 แจ้งเตือนยาใกล้หมดอายุภายใน ' + ALERT_MONTHS + ' เดือน\n📅 ' + thaiDate(today) +
