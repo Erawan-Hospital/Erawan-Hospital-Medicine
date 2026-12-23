@@ -22,8 +22,9 @@ export default async function handler(req, res) {
         res.status(401).json({ ok: false, error: 'unauthorized' });
         return;
       }
-      const { expired, soon } = await sendAlert();
-      res.status(200).json({ ok: true, expired, soon });
+      // Runs daily; only sends when an item reaches an alert stage today.
+      const { expired, soon, sent = true } = await sendAlert({ onlyIfDue: true });
+      res.status(200).json({ ok: true, sent, expired, soon });
       return;
     }
 

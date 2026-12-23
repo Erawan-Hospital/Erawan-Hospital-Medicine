@@ -24,7 +24,7 @@ export async function POST(request) {
     if (id && event.replyToken && (event.type === 'join' || asked)) {
       await lineCall('message/reply', {
         replyToken: event.replyToken,
-        messages: [{ type: 'text', text: 'Group ID ของกลุ่มนี้ (ใส่ใน LINE_GROUP_ID):\n' + id }]
+        messages: [{ type: 'text', text: 'Group ID ของกลุ่มนี้ (ใส่ใน LINE_GROUP_ID ถ้ามีหลายกลุ่มคั่นด้วย , ):\n' + id }]
       });
     }
   }
