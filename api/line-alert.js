@@ -22,8 +22,8 @@ export default async function handler(req, res) {
         res.status(401).json({ ok: false, error: 'unauthorized' });
         return;
       }
-      // Runs daily; only sends when an item reaches an alert stage today.
-      const { expired, soon, sent = true } = await sendAlert({ onlyIfDue: true });
+      // Runs on the 1st and 16th; see roundFor() in _line.js.
+      const { expired, soon, sent = true } = await sendAlert({ scheduled: true });
       res.status(200).json({ ok: true, sent, expired, soon });
       return;
     }
